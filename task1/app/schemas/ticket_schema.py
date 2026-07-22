@@ -1,7 +1,6 @@
 from datetime import datetime
 from uuid import UUID
-
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.models.ticket import TicketPriority, TicketStatus
 
@@ -25,6 +24,12 @@ class TicketCreate(BaseModel):
         examples=["high"]
     )
 
+    assigned_to: str | None = Field(
+        default=None,
+        max_length=100,
+        examples=["Raghul"]
+    )
+
 
 class TicketUpdate(BaseModel):
     title: str | None = Field(
@@ -40,14 +45,18 @@ class TicketUpdate(BaseModel):
 
     priority: TicketPriority | None = None
     status: TicketStatus | None = None
+    assigned_to: str | None = Field(default=None, max_length=100)
 
 
 class TicketResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: UUID
     title: str
     description: str | None
     priority: TicketPriority
     status: TicketStatus
+    assigned_to: str | None
     created_at: datetime
     updated_at: datetime
 

@@ -1,3 +1,4 @@
+from app.models.ticket import Ticket, TicketPriority, TicketStatus
 from app.models.ticket import (
     Ticket,
     TicketPriority,

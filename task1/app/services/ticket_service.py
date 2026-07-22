@@ -1,92 +1,96 @@
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.ticket import Ticket, TicketPriority, TicketStatus
 from app.schemas.ticket_schema import TicketCreate, TicketUpdate
 
 
 class TicketService:
 
-    def __init__(self) -> None:
-        # Temporary in-memory database
-        self.tickets: dict[UUID, Ticket] = {}
-
-    def create_ticket(self, ticket_data: TicketCreate) -> Ticket:
-        current_time = datetime.now(timezone.utc)
-
+    async def create_ticket(
+        self,
+        session: AsyncSession,
+        ticket_data: TicketCreate
+    ) -> Ticket:
         new_ticket = Ticket(
             id=uuid4(),
             title=ticket_data.title,
             description=ticket_data.description,
             priority=ticket_data.priority,
             status=TicketStatus.OPEN,
-            created_at=current_time,
-            updated_at=current_time
+            assigned_to=ticket_data.assigned_to,
+            created_at=datetime.now(timezone.utc),
+            updated_at=datetime.now(timezone.utc),
         )
 
-        self.tickets[new_ticket.id] = new_ticket
-
+        session.add(new_ticket)
+        await session.commit()
+        await session.refresh(new_ticket)
         return new_ticket
 
-    def get_all_tickets(
+    async def get_all_tickets(
         self,
+        session: AsyncSession,
         ticket_status: TicketStatus | None = None,
         priority: TicketPriority | None = None
     ) -> list[Ticket]:
-
-        ticket_list = list(self.tickets.values())
+        query = select(Ticket)
 
         if ticket_status is not None:
-            ticket_list = [
-                ticket
-                for ticket in ticket_list
-                if ticket.status == ticket_status
-            ]
+            query = query.where(Ticket.status == ticket_status)
 
         if priority is not None:
-            ticket_list = [
-                ticket
-                for ticket in ticket_list
-                if ticket.priority == priority
-            ]
+            query = query.where(Ticket.priority == priority)
 
-        return ticket_list
+        query = query.order_by(Ticket.created_at.desc())
 
-    def get_ticket_by_id(self, ticket_id: UUID) -> Ticket | None:
-        return self.tickets.get(ticket_id)
+        result = await session.execute(query)
+        return list(result.scalars().all())
 
-    def update_ticket(
+    async def get_ticket_by_id(
         self,
+        session: AsyncSession,
+        ticket_id: UUID
+    ) -> Ticket | None:
+        return await session.get(Ticket, ticket_id)
+
+    async def update_ticket(
+        self,
+        session: AsyncSession,
         ticket_id: UUID,
         ticket_data: TicketUpdate
     ) -> Ticket | None:
-
-        existing_ticket = self.tickets.get(ticket_id)
+        existing_ticket = await session.get(Ticket, ticket_id)
 
         if existing_ticket is None:
             return None
 
         update_values = ticket_data.model_dump(exclude_unset=True)
 
-        updated_ticket = existing_ticket.model_copy(
-            update={
-                **update_values,
-                "updated_at": datetime.now(timezone.utc)
-            }
-        )
+        for field_name, field_value in update_values.items():
+            setattr(existing_ticket, field_name, field_value)
 
-        self.tickets[ticket_id] = updated_ticket
+        existing_ticket.updated_at = datetime.now(timezone.utc)
 
-        return updated_ticket
+        await session.commit()
+        await session.refresh(existing_ticket)
+        return existing_ticket
 
-    def delete_ticket(self, ticket_id: UUID) -> bool:
-        existing_ticket = self.tickets.get(ticket_id)
+    async def delete_ticket(
+        self,
+        session: AsyncSession,
+        ticket_id: UUID
+    ) -> bool:
+        existing_ticket = await session.get(Ticket, ticket_id)
 
         if existing_ticket is None:
             return False
 
-        del self.tickets[ticket_id]
-
+        await session.delete(existing_ticket)
+        await session.commit()
         return True
 
 
