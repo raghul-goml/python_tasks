@@ -17,6 +17,11 @@ class Settings(BaseSettings):
             "http://127.0.0.1:5173",
         ]
     )
+    aws_demo_mode: bool = True
+    aws_region_name: str | None = None
+    aws_access_key_id: str | None = None
+    aws_secret_access_key: str | None = None
+    bedrock_model_id: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",

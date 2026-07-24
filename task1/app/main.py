@@ -7,6 +7,7 @@ from sqlalchemy import text
 from app.api.ticket_routes import router as ticket_router
 from app.db.session import get_engine
 from app.core.config import settings
+from app.api.ai import router as ai_router
 
 
 app = FastAPI(
@@ -26,6 +27,7 @@ app.add_middleware(
 
 
 app.include_router(ticket_router)
+app.include_router(ai_router)
 
 
 @app.middleware("http")

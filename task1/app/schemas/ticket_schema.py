@@ -1,6 +1,6 @@
 from datetime import datetime
 from uuid import UUID
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.models.ticket import TicketPriority, TicketStatus
 
@@ -30,6 +30,16 @@ class TicketCreate(BaseModel):
         examples=["Raghul"]
     )
 
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str) -> str:
+        value = value.strip()
+
+        if not value:
+            raise ValueError("Title cannot be blank.")
+
+        return value
+
 
 class TicketUpdate(BaseModel):
     title: str | None = Field(
@@ -46,6 +56,19 @@ class TicketUpdate(BaseModel):
     priority: TicketPriority | None = None
     status: TicketStatus | None = None
     assigned_to: str | None = Field(default=None, max_length=100)
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+
+        value = value.strip()
+
+        if not value:
+            raise ValueError("Title cannot be blank.")
+
+        return value
 
 
 class TicketResponse(BaseModel):
