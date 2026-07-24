@@ -11,10 +11,12 @@ from app.services.aws.bedrock_service import (
 )
 
 
+
+
 def test_summarize_ticket_returns_summary_and_response():
     client = Mock()
 
-    client.converse.return_value = {
+    response = {
         "output": {
             "message": {
                 "content": [
@@ -31,6 +33,8 @@ def test_summarize_ticket_returns_summary_and_response():
         }
     }
 
+    client.converse.return_value = response
+
     service = BedrockService(client=client)
     service.model_id = "fake-model"
 
@@ -40,6 +44,16 @@ def test_summarize_ticket_returns_summary_and_response():
     assert result["suggested_response"] == "Restart the printer."
 
     client.converse.assert_called_once()
+
+
+def test_fake_bedrock_service_returns_deterministic_response():
+    service = FakeBedrockService()
+
+    result = service.summarize_ticket("Cannot login to the application")
+
+    assert "Support issue" in result["summary"]
+    assert "investigated" in result["suggested_response"]
+
 
 
 def test_handles_markdown_json_response():
@@ -73,13 +87,17 @@ def test_handles_markdown_json_response():
     assert result["suggested_response"] == "Check SMTP server."
 
 
-def test_fake_bedrock_service_returns_deterministic_response():
+def test_fake_service_truncates_long_description():
     service = FakeBedrockService()
 
-    result = service.summarize_ticket("Cannot login to the application")
+    description = "A" * 200
 
-    assert result["summary"].startswith("Support issue")
-    assert "investigated" in result["suggested_response"]
+    result = service.summarize_ticket(description)
+
+    assert result["summary"].startswith("Support issue:")
+    assert len(result["summary"]) < 100
+
+
 
 
 def test_raises_error_when_bedrock_request_fails():
